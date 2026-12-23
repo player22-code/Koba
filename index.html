@@ -49,6 +49,23 @@ html.preview body{max-width:393px;margin-inline:auto;box-shadow:0 0 0 1px #ddd}
 html.preview .header{max-width:393px}
 html.preview .mobile-cart{max-width:361px}html.preview .drawer{max-width:393px}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation:none!important;transition:none!important}}
+
+/* Final small-screen fit: keep every element inside the banner and preserve source photo proportions. */
+html{scroll-padding-top:calc(76px * var(--phone-scale))}
+.hero{height:208px;grid-template-rows:minmax(0,1fr)}
+.hero-content{min-height:0;padding-top:14px;padding-bottom:14px}
+.hero-art{min-height:0}
+.burger-stage{top:43%;transform:translate(-50%,-50%) scale(.34)}
+.art-toggle{bottom:12px}
+.product-image-wrap:has(.burger-photo){height:auto!important;aspect-ratio:456/254;background:#f0eeea}
+.product-image-wrap:has(.combo-photo){height:auto!important;aspect-ratio:800/574;background:#f0eeea}
+.drawer .product-detail-photo.burger-photo{aspect-ratio:456/254}
+.drawer .product-detail-photo.combo-photo{aspect-ratio:800/574}
+@media(min-width:1280px) and (hover:hover) and (pointer:fine){
+ html:not(.phone) .hero{height:275px}
+ html:not(.phone) .burger-stage{transform:translate(-50%,-50%) scale(.48);top:45%}
+}
+
 </style>
 
 <script>
