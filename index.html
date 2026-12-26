@@ -407,19 +407,22 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 @media(min-width:900px) and (hover:hover) and (pointer:fine){html:not(.phone) .catalog-art{height:360px}html:not(.phone) .hero-order-btn>span{font-size:13px}}
 </style>
 <link rel="stylesheet" href="koba-motion-v9.css">
-<script defer src="koba-volume-v11.js?v=13"></script>
 <style>
-/* Live 3D mesh volume and restrained motion blur during product changes. */
+/* Soft, local water ripples on the burger artwork. No screen-wide wipe or rotation. */
 .burger-turntable{position:absolute;inset:0;z-index:2;pointer-events:none}
-.burger-volume{display:block;position:absolute;left:50%;top:45%;width:444px;height:630px;transform:translate(-50%,-50%) scale(var(--stage-scale));pointer-events:none;opacity:0;z-index:3;will-change:opacity,filter}
-.burger-volume[hidden]{display:none!important}
-.hero.turning .burger-volume{will-change:opacity,filter}
-.hero-content,.hero-order{transition:opacity .23s ease-out,transform .28s cubic-bezier(.2,.7,.3,1)}
-.hero.copy-turning .hero-content,.hero.copy-turning .hero-order{opacity:0;transform:translateY(5px)}
-.hero-word{transition:opacity .24s ease-out}
+.burger-wave-sheen{position:absolute;left:50%;top:45%;width:444px;height:630px;transform:translate(-50%,-50%) scale(var(--stage-scale));z-index:3;pointer-events:none;overflow:hidden;opacity:0;visibility:hidden;mask-image:radial-gradient(ellipse at 50% 50%,#000 28%,#000c 55%,transparent 84%);-webkit-mask-image:radial-gradient(ellipse at 50% 50%,#000 28%,#000c 55%,transparent 84%)}
+.burger-wave-sheen svg{display:block;width:100%;height:100%;overflow:visible}
+.burger-wave-sheen .wave-group{transform:translateY(-205px);will-change:transform}
+.burger-wave-sheen.flowing{visibility:visible;animation:wave-softness 1.15s ease-in-out both}
+.burger-wave-sheen.flowing .wave-group{animation:wave-travel 1.15s cubic-bezier(.24,.62,.34,1) both}
+@keyframes wave-softness{0%,100%{opacity:0}23%,65%{opacity:.80}85%{opacity:.36}}
+@keyframes wave-travel{0%{transform:translate(-20px,-245px) rotate(-4deg)}100%{transform:translate(22px,505px) rotate(-4deg)}}
+.hero-content,.hero-order{transition:opacity .24s ease-out,transform .28s cubic-bezier(.2,.7,.3,1)}
+.hero.copy-turning .hero-content,.hero.copy-turning .hero-order{opacity:0;transform:translateY(4px)}
+.hero-word{transition:opacity .25s ease-out}
 .hero.copy-turning .hero-word{opacity:0}
-.hero.turning .art-toggle{opacity:.65;pointer-events:none;transition:opacity .25s ease}
-@media(prefers-reduced-motion:reduce){.burger-turntable,.hero-content,.hero-order,.hero-word{animation:none!important;transition:none!important}}
+.hero.wave-changing .art-toggle{opacity:.63;pointer-events:none;transition:opacity .25s ease}
+@media(prefers-reduced-motion:reduce){.burger-wave-sheen{display:none!important}.hero-content,.hero-order,.hero-word{animation:none!important;transition:none!important}}
 </style>
 
 <script>
@@ -463,7 +466,7 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 <div class="burger-stage" id="burgerStage" aria-label="Egg’s montado e em vista explodida"><div class="assembled-burger" aria-hidden="true"></div><div class="layer-stack" aria-hidden="true"><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div></div></div>
 <div class="burger-stage mignon-stage" id="mignonStage" hidden aria-label="Mignon Bovino montado e em vista explodida"><div class="assembled-burger" aria-hidden="true"></div><div class="layer-stack" aria-hidden="true"><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div></div></div>
 </div>
-<canvas id="burgerVolume" class="burger-volume" hidden aria-hidden="true"></canvas>
+<div class="burger-wave-sheen" id="burgerWave" aria-hidden="true"><svg viewBox="0 0 444 630" xmlns="http://www.w3.org/2000/svg"><defs><linearGradient id="kobaWaveGlow" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#fff8e8" stop-opacity="0"/><stop offset=".19" stop-color="#fff8e8" stop-opacity=".22"/><stop offset=".55" stop-color="#fff8e8" stop-opacity=".44"/><stop offset=".82" stop-color="#fff8e8" stop-opacity=".20"/><stop offset="1" stop-color="#fff8e8" stop-opacity="0"/></linearGradient><filter id="kobaWaveSoft" x="-30%" y="-80%" width="160%" height="260%"><feGaussianBlur stdDeviation="7"/></filter></defs><g class="wave-group" fill="none" stroke-linecap="round" stroke="url(#kobaWaveGlow)"><path d="M-80 130 C15 66 77 203 173 153 S304 42 396 122 S492 142 530 111" stroke-width="28" opacity=".55" filter="url(#kobaWaveSoft)"/><path d="M-80 130 C15 66 77 203 173 153 S304 42 396 122 S492 142 530 111" stroke-width="5" opacity=".83"/><path d="M-80 188 C14 124 77 261 173 211 S304 100 396 180 S492 200 530 169" stroke-width="19" opacity=".42" filter="url(#kobaWaveSoft)"/><path d="M-80 188 C14 124 77 261 173 211 S304 100 396 180 S492 200 530 169" stroke-width="3.8" opacity=".55"/><path d="M-80 244 C14 180 77 317 173 267 S304 156 396 236 S492 256 530 225" stroke-width="13" opacity=".32" filter="url(#kobaWaveSoft)"/><path d="M-80 244 C14 180 77 317 173 267 S304 156 396 236 S492 256 530 225" stroke-width="2.5" opacity=".40"/></g></svg></div>
 <button class="art-toggle" id="explodeBtn" aria-pressed="false"><span aria-hidden="true">↕</span> Explodir lanche</button>
 </div>
 <div class="hero-order"><div class="order-caption">Monte seu pedido</div><div class="hero-quantity"><button id="heroMinus" aria-label="Diminuir quantidade">−</button><span id="heroQty" aria-live="polite">1</span><button id="heroPlus" aria-label="Aumentar quantidade">+</button></div>
@@ -523,16 +526,20 @@ function applyFeature(index,keepRotation=false){cancelReveal();featuredIndex=ind
 function showFeature(index){
  const target=(index+featured.length)%featured.length;
  if(switching){pendingIndex=target;return}
- if(!initialized||motionReduced()||!window.KobaVolume){initialized=true;applyFeature(target);revealBurger();return}
+ if(!initialized||motionReduced()||!activeStage().animate){initialized=true;applyFeature(target);revealBurger();return}
  if(target===featuredIndex){revealBurger();return}
  cancelReveal();switching=true;
- const hero=$('featuredHero'),from=featuredIndex,wasExploded=exploded;
- hero.classList.add('turning');
- const fadeTimer=setTimeout(()=>hero.classList.add('copy-turning'),460);
- KobaVolume.turn({from,to:target,wasExploded,
- onMidpoint:()=>{applyFeature(target);hero.classList.remove('copy-turning')},
- onFinish:()=>{clearTimeout(fadeTimer);hero.classList.remove('turning','copy-turning');switching=false;revealBurger();const next=pendingIndex;pendingIndex=null;if(next!==null&&next!==featuredIndex)showFeature(next)}
- });
+ const hero=$('featuredHero'),wave=$('burgerWave'),outgoing=activeStage(),incoming=target===1?$('mignonStage'):$('burgerStage'),duration=1150;
+ incoming.classList.remove('exploded');incoming.hidden=false;incoming.style.opacity='0';incoming.setAttribute('aria-hidden','true');hero.classList.add('wave-changing');
+ wave.classList.remove('flowing');void wave.offsetWidth;wave.classList.add('flowing');
+ const a=outgoing.animate([{opacity:1,filter:'blur(0px)',translate:'0 0'},{opacity:.88,filter:'blur(.6px)',translate:'0 -1px',offset:.18},{opacity:.25,filter:'blur(2.5px)',translate:'0 -5px',offset:.45},{opacity:0,filter:'blur(3px)',translate:'0 -8px',offset:.57},{opacity:0,filter:'blur(3px)',translate:'0 -8px'}],{duration,easing:'ease-in-out',fill:'forwards'});
+ const z=incoming.animate([{opacity:0,filter:'blur(3px)',translate:'0 7px'},{opacity:0,filter:'blur(3px)',translate:'0 7px',offset:.27},{opacity:.20,filter:'blur(2.5px)',translate:'0 5px',offset:.44},{opacity:.87,filter:'blur(.7px)',translate:'0 1px',offset:.74},{opacity:1,filter:'blur(0px)',translate:'0 0'}],{duration,easing:'ease-in-out',fill:'forwards'});
+ let changed=false;
+ const change=()=>{if(changed)return;changed=true;applyFeature(target,true);outgoing.setAttribute('aria-hidden','true');incoming.removeAttribute('aria-hidden');hero.classList.remove('copy-turning')};
+ const fadeTimer=setTimeout(()=>hero.classList.add('copy-turning'),215);
+ const swapTimer=setTimeout(change,535);
+ const finish=()=>{clearTimeout(fadeTimer);clearTimeout(swapTimer);change();outgoing.hidden=true;outgoing.classList.remove('exploded');outgoing.removeAttribute('aria-hidden');incoming.style.opacity='';a.cancel();z.cancel();wave.classList.remove('flowing');hero.classList.remove('wave-changing','copy-turning');switching=false;revealBurger();const next=pendingIndex;pendingIndex=null;if(next!==null&&next!==featuredIndex)showFeature(next)};
+ z.finished.then(finish,finish);
 }
 $('featureOptions').innerHTML=featured.map((f,j)=>'<button class="feature-option" type="button" data-feature-index="'+j+'" aria-pressed="'+(j===0)+'" aria-label="Ver destaque '+lookup(f.id).name+'"><span class="mini-photo" aria-hidden="true"><span class="mini-cutout cutout '+lookup(f.id).photo+'-cutout"></span></span><span>'+f.label+'</span></button>').join('');
 $('featureOptions').querySelectorAll('button').forEach(b=>b.onclick=()=>showFeature(+b.dataset.featureIndex));
