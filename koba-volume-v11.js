@@ -14,7 +14,7 @@
   const patch=[
     [468,8,126,36,[1,0.96,0.92]],    // golden top crust
     [477,181,122,18,[1,1,0.98]],     // soft middle bread
-    [468,337,126,14,[1,0.98,0.96]],  // toasted base
+    [481,344,110,9,[1,0.98,0.96]],  // toasted base
     [457,96,126,13,[1,0.98,0.96]],   // grilled hamburger
     [845,133,110,25,[1,0.98,0.95]],  // grilled mignon
     [479,78,92,7,[1,1,0.96]],        // ham
@@ -59,7 +59,8 @@
   }`;
   function atlasUV(material,u,v) {
     const col=material%4,row=Math.floor(material/4);
-    return [(col*128+2+clamp(u)*124)/512,(row*128+2+clamp(v)*124)/512];
+    if(material===0)v=1-v;
+    return [(col*256+2+clamp(u)*252)/1024,(row*256+2+clamp(v)*252)/1024];
   }
   function bufferVertex(a,p,n,mat,u,v) { const t=atlasUV(mat,u,v);a.push(...p,...n,...t); }
   function tri(a,p0,p1,p2,mat,uv0,uv1,uv2,n0,n1,n2) {
@@ -84,13 +85,15 @@
       const m=j===0&&bottomMat!==mat?bottomMat:j===rings.length-2&&topMat!==mat?topMat:mat;
       for(let i=0;i<segments;i++){
         const p=points[j][i],q=points[j+1][i],r=points[j+1][i+1],s=points[j][i+1];
-        const angle=(i+.5)/segments*TAU+phase;
-        const n=norm([dy*Math.cos(angle)/rx,-dr,dy*Math.sin(angle)/rz]);
-        const at=(k)=>{const ang=k/segments*TAU+phase;return norm([dy*Math.cos(ang)/rx,-dr,dy*Math.sin(ang)/rz])};
-        const n0=at(i),n1=at(i+1),u0=i/segments,u1=(i+1)/segments;
-        const v0=(j/(rings.length-1)),v1=(j+1)/(rings.length-1);
-        tri(out,p,q,r,m,[u0,v0],[u0,v1],[u1,v1],n0,n0,n1);
-        tri(out,p,r,s,m,[u0,v0],[u1,v1],[u1,v0],n0,n1,n1);
+        const at=(ring,k)=>{
+          const prev=rings[Math.max(0,ring-1)],next=rings[Math.min(rings.length-1,ring+1)];
+          const dh=next[0]-prev[0],dr=next[1]-prev[1],ang=k/segments*TAU+phase;
+          return norm([dh*Math.cos(ang)/rx,-dr,dh*Math.sin(ang)/rz]);
+        };
+        const n00=at(j,i),n01=at(j,i+1),n10=at(j+1,i),n11=at(j+1,i+1);
+        const u0=i/segments,u1=(i+1)/segments,v0=j/(rings.length-1),v1=(j+1)/(rings.length-1);
+        tri(out,p,q,r,m,[u0,v0],[u0,v1],[u1,v1],n00,n10,n11);
+        tri(out,p,r,s,m,[u0,v0],[u1,v1],[u1,v0],n00,n11,n01);
       }
     }
   }
@@ -175,13 +178,13 @@
   }
   function cssUrl(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace(/^url\(["']?|["']?\)$/g,'')}
   async function buildAtlas(){
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const ctx=canvas.getContext('2d');
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=1024;const ctx=canvas.getContext('2d');
     const img=new Image();img.src=cssUrl('--world-sheet');
     try{await img.decode()}catch(e){}
     for(let i=0;i<patch.length;i++){
-      const [x,y,w,h]=patch[i],cx=i%4*128,cy=Math.floor(i/4)*128;
-      ctx.fillStyle=fallbackColors[i];ctx.fillRect(cx,cy,128,128);
-      if(img.naturalWidth){ctx.drawImage(img,x*2,y*2,w*2,h*2,cx,cy,128,128)}
+      const [x,y,w,h]=patch[i],cx=i%4*256,cy=Math.floor(i/4)*256;
+      ctx.fillStyle=fallbackColors[i];ctx.fillRect(cx,cy,256,256);
+      if(img.naturalWidth){ctx.globalAlpha=[.96,.9,.88,.95,1,.36,.24,.83,.82,.75,.65,.9][i];ctx.drawImage(img,x*2,y*2,w*2,h*2,cx,cy,256,256);ctx.globalAlpha=1}
     }
     return canvas;
   }
@@ -225,45 +228,51 @@
   // Even devices with no WebGL show the side and thickness instead of a flat photo.
   async function initCPU(canvas){
     const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;
-    const atlas=await buildAtlas(), px=atlas.getContext('2d').getImageData(0,0,512,512).data;
-    quality=.60;const products=[makeProduct(false),makeProduct(true)];quality=1;
-    for(const p of products)for(const layer of p){
-      const v=layer.vertices;const tris=[];
-      for(let i=0;i<v.length;i+=24){
-        let u=(v[i+6]+v[i+14]+v[i+22])/3, w=(v[i+7]+v[i+15]+v[i+23])/3;
-        const k=(Math.min(511,Math.floor(w*512))*512+Math.min(511,Math.floor(u*512)))*4;
-        const n=norm([v[i+3]+v[i+11]+v[i+19],v[i+4]+v[i+12]+v[i+20],v[i+5]+v[i+13]+v[i+21]]);
-        tris.push({p:[v[i],v[i+1],v[i+2],v[i+8],v[i+9],v[i+10],v[i+16],v[i+17],v[i+18]],n,col:[px[k],px[k+1],px[k+2]]});
-      }layer.tris=tris;delete layer.vertices;
-    }
+    const atlas=await buildAtlas(), px=atlas.getContext('2d').getImageData(0,0,1024,1024).data;
+    quality=.73;const products=[makeProduct(false),makeProduct(true)];quality=1;
     canvas.dataset.renderer='cpu-volume';
+    let img=null,depth=null;
     return {canvas,draw(index,yaw,openness,tilt){
       const b=canvas.getBoundingClientRect(), scale=Math.min(window.devicePixelRatio||1,1.25);
       const W=Math.max(2,Math.round(b.width*scale)), H=Math.max(2,Math.round(b.height*scale));
-      if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
-      ctx.clearRect(0,0,W,H);
-      const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),out=[];
-      const focal=H*.5*4.89;
-      const project=(x,y,z,off)=>{
-        const xx=c*x+s*z,zz=-s*x+c*z, yy=y+off;
-        const vertical=ct*yy-st*zz, depth=st*yy+ct*zz, d=15.5-depth;
-        return [W*.5+xx*focal/d,H*.5-vertical*focal/d,depth];
-      };
+      if(canvas.width!==W||canvas.height!==H||!img){canvas.width=W;canvas.height=H;img=ctx.createImageData(W,H);depth=new Float32Array(W*H)}
+      const data=img.data;data.fill(0);depth.fill(-50);
+      const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),focal=H*.5*4.89;
+      // Project a real 3D vertex plus its normal/UV. The software renderer
+      // interpolates photographic texture and lighting for each visible pixel.
+      function project(v,i,off){
+        const x=v[i],y=v[i+1]+off,z=v[i+2],xx=c*x+s*z,zz=-s*x+c*z;
+        const yy=ct*y-st*zz,dd=st*y+ct*zz,d=15.5-dd;
+        let nx=c*v[i+3]+s*v[i+5],nz=-s*v[i+3]+c*v[i+5],ny=ct*v[i+4]-st*nz;nz=st*v[i+4]+ct*nz;
+        const key=Math.max(0,-.39*nx+.67*ny+.63*nz),fill=Math.max(0,.35*nx+.16*ny+.92*nz),rim=Math.max(0,.52*nx+.35*ny-.78*nz);
+        return [W*.5+xx*focal/d,H*.5-yy*focal/d,dd,v[i+6]*1023,v[i+7]*1023,.65+.34*key+.13*fill+.06*rim];
+      }
       for(const layer of products[index]){
-        const off=mix(layer.closed,layer.open,openness);
-        for(const t of layer.tris){
-          const p=t.p,a=project(p[0],p[1],p[2],off),b=project(p[3],p[4],p[5],off),d=project(p[6],p[7],p[8],off);
-          const area=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
-          if(area>=0||area>-.025)continue;
-          let nx=c*t.n[0]+s*t.n[2],nz=-s*t.n[0]+c*t.n[2],ny=ct*t.n[1]-st*nz;nz=st*t.n[1]+ct*nz;
-          const key=Math.max(0,-.39*nx+.67*ny+.63*nz),fill=Math.max(0,.35*nx+.16*ny+.92*nz),rim=Math.max(0,.52*nx+.35*ny-.78*nz);
-          const l=.66+.32*key+.12*fill+.06*rim;
-          const rgb=t.col.map(v=>Math.min(255,Math.round(v*l)));
-          out.push({a,b,d,z:(a[2]+b[2]+d[2])/3,col:'rgb('+rgb.join(',')+')'});
+        const off=mix(layer.closed,layer.open,openness),v=layer.vertices;
+        for(let i=0;i<v.length;i+=24){
+          const a=project(v,i,off),b=project(v,i+8,off),c=project(v,i+16,off);
+          const ax=a[0],ay=a[1],bx=b[0],by=b[1],cx=c[0],cy=c[1];
+          const denom=(by-cy)*(ax-cx)+(cx-bx)*(ay-cy);
+          if(denom>=-.01)continue; // back-face culling
+          const minX=Math.max(0,Math.floor(Math.min(ax,bx,cx))),maxX=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx)));
+          const minY=Math.max(0,Math.floor(Math.min(ay,by,cy))),maxY=Math.min(H-1,Math.ceil(Math.max(ay,by,cy)));
+          const s1=(by-cy)/denom,s2=(cy-ay)/denom;
+          for(let Y=minY;Y<=maxY;Y++){
+            const yy=Y+.5;
+            let w1=((by-cy)*(minX+.5-cx)+(cx-bx)*(yy-cy))/denom;
+            let w2=((cy-ay)*(minX+.5-cx)+(ax-cx)*(yy-cy))/denom;
+            for(let X=minX;X<=maxX;X++,w1+=s1,w2+=s2){
+              let w3=1-w1-w2;if(w1<-.001||w2<-.001||w3<-.001)continue;
+              const z=w1*a[2]+w2*b[2]+w3*c[2],k=Y*W+X;if(z<=depth[k])continue;depth[k]=z;
+              const u=Math.min(1023,Math.max(0,w1*a[3]+w2*b[3]+w3*c[3]))|0;
+              const t=Math.min(1023,Math.max(0,w1*a[4]+w2*b[4]+w3*c[4]))|0;
+              const l=w1*a[5]+w2*b[5]+w3*c[5],src=(t*1024+u)*4,dst=k*4;
+              data[dst]=px[src]*l;data[dst+1]=px[src+1]*l;data[dst+2]=px[src+2]*l;data[dst+3]=255;
+            }
+          }
         }
       }
-      out.sort((a,b)=>a.z-b.z);ctx.lineWidth=.30;ctx.lineJoin='round';
-      for(const t of out){ctx.beginPath();ctx.moveTo(t.a[0],t.a[1]);ctx.lineTo(t.b[0],t.b[1]);ctx.lineTo(t.d[0],t.d[1]);ctx.closePath();ctx.fillStyle=t.col;ctx.strokeStyle=t.col;ctx.fill();ctx.stroke();}
+      ctx.putImageData(img,0,0);
     }};
   }
   async function init(){
@@ -278,7 +287,7 @@
   function prepare(){if(!preparing)preparing=init().then(r=>(renderer=r)).catch(e=>{console.warn('Kobacafé 3D:',e);return null});return preparing;}
 
   function turn({from,to,wasExploded,onMidpoint,onFinish}){
-    const duration=1540,turntable=document.getElementById('burgerTurntable');let canvas=document.getElementById('burgerVolume');
+    const duration=1420,turntable=document.getElementById('burgerTurntable');let canvas=document.getElementById('burgerVolume');
     let finishCalled=false,swapped=false,started=0;
     function swap(){if(!swapped){swapped=true;onMidpoint()}}
     function finish(){if(finishCalled)return;finishCalled=true;swap();turntable.style.opacity='';canvas.style.opacity='0';canvas.style.filter='';canvas.hidden=true;onFinish()}
@@ -295,7 +304,7 @@
         const current=t<.5?from:to; 
         if(t>=.5)swap();
         canvas.style.opacity=String(opacity);turntable.style.opacity=String(t<.5?1-fadeIn:1-fadeOut);
-        canvas.style.filter='blur('+(Math.sin(Math.PI*t)**2*1.65).toFixed(2)+'px)';
+        canvas.style.filter='blur('+(Math.sin(Math.PI*t)**2*2.1).toFixed(2)+'px)';
         // Real mesh depth stays visible even at the side-on halfway position.
         try{r.draw(current,rotation,t<.5?open:0,.095+.035*Math.sin(Math.PI*t))}catch(e){console.warn('Falha ao desenhar o modelo:',e);finish();return;}
         if(t<1&&!finishCalled)requestAnimationFrame(frame);else finish();
