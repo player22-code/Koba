@@ -407,6 +407,20 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 @media(min-width:900px) and (hover:hover) and (pointer:fine){html:not(.phone) .catalog-art{height:360px}html:not(.phone) .hero-order-btn>span{font-size:13px}}
 </style>
 <link rel="stylesheet" href="koba-motion-v9.css">
+<style>
+/* 3D half-turn: the back carries the next photographic burger. No fullscreen overlay. */
+.hero-art{perspective:1050px;perspective-origin:50% 45%}
+.burger-turntable{position:absolute;inset:0;z-index:2;pointer-events:none;transform-style:preserve-3d;transform-origin:50% 45%;-webkit-transform-style:preserve-3d}
+.burger-turntable.rotating{will-change:transform}
+.burger-turntable .burger-stage{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.burger-turntable .burger-stage.turn-back{transform:translate(-50%,-50%) scale(var(--stage-scale)) rotateY(180deg)}
+.hero-content,.hero-order{transition:opacity .23s ease-out,transform .28s cubic-bezier(.2,.7,.3,1)}
+.hero.copy-turning .hero-content,.hero.copy-turning .hero-order{opacity:0;transform:translateY(5px)}
+.hero-word{transition:opacity .24s ease-out}
+.hero.copy-turning .hero-word{opacity:0}
+.hero.turning .art-toggle{opacity:.65;pointer-events:none;transition:opacity .25s ease}
+@media(prefers-reduced-motion:reduce){.burger-turntable,.hero-content,.hero-order,.hero-word{animation:none!important;transition:none!important}}
+</style>
 
 <script>
 (function(){
@@ -437,7 +451,7 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 <main id="inicio">
 <section class="hero-wrap" aria-label="Destaques do Kobacafé">
 <section class="hero" id="featuredHero" data-feature="eggs">
-<div class="hero-glow" aria-hidden="true"></div><div class="hero-orbit" aria-hidden="true"></div><div id="liquidWipe" class="liquid-wipe" aria-hidden="true"></div>
+<div class="hero-glow" aria-hidden="true"></div><div class="hero-orbit" aria-hidden="true"></div>
 <div class="hero-word" id="heroWord" aria-hidden="true">EGG’S</div>
 <div class="hero-content">
 <p class="hero-category" id="heroCategory">HAMBÚRGUERES · KOBA CAFÉ</p>
@@ -445,8 +459,10 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 <p class="hero-description" id="heroDescription">Dois hambúrgueres, queijo, presunto e pão em camadas.</p>
 </div>
 <div class="hero-art" id="heroArt">
+<div class="burger-turntable" id="burgerTurntable">
 <div class="burger-stage" id="burgerStage" aria-label="Egg’s montado e em vista explodida"><div class="assembled-burger" aria-hidden="true"></div><div class="layer-stack" aria-hidden="true"><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div></div></div>
 <div class="burger-stage mignon-stage" id="mignonStage" hidden aria-label="Mignon Bovino montado e em vista explodida"><div class="assembled-burger" aria-hidden="true"></div><div class="layer-stack" aria-hidden="true"><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div></div></div>
+</div>
 <button class="art-toggle" id="explodeBtn" aria-pressed="false"><span aria-hidden="true">↕</span> Explodir lanche</button>
 </div>
 <div class="hero-order"><div class="order-caption">Monte seu pedido</div><div class="hero-quantity"><button id="heroMinus" aria-label="Diminuir quantidade">−</button><span id="heroQty" aria-live="polite">1</span><button id="heroPlus" aria-label="Aumentar quantidade">+</button></div>
@@ -502,10 +518,28 @@ function setExploded(x){exploded=x;activeStage().classList.toggle('exploded',x);
 function cancelReveal(){clearTimeout(revealTimer);revealToken++}
 function revealBurger(){cancelReveal();if(motionReduced()){setExploded(true);return}setExploded(false);const token=revealToken;const begin=()=>{if(token!==revealToken)return;requestAnimationFrame(()=>requestAnimationFrame(()=>{if(token!==revealToken)return;revealTimer=setTimeout(()=>{if(token===revealToken)setExploded(true)},1000)}))};if(document.readyState==='complete')begin();else window.addEventListener('load',begin,{once:true})}
 function updateHeroOrder(){const item=lookup(featured[featuredIndex].id);$('heroQty').textContent=heroQty;$('heroOrder').innerHTML='<span>Montar pedido</span><strong>'+fmt(item.price*heroQty)+'</strong>'}
-function applyFeature(index){cancelReveal();featuredIndex=index;const f=featured[featuredIndex],item=lookup(f.id),egg=f.id==='eggs';$('featuredHero').dataset.feature=f.id;document.body.dataset.feature=f.id;heroQty=1;$('heroWord').textContent=f.word;$('heroCategory').textContent=item.cat.toUpperCase()+' · KOBA CAFÉ';$('heroTitle').innerHTML=f.title;$('heroDescription').textContent=item.desc;$('heroProduct').textContent=item.name+(item.sample?' · preço de teste':'');$('heroPrice').textContent=fmt(item.price);updateHeroOrder();$('burgerStage').classList.remove('exploded');$('mignonStage').classList.remove('exploded');$('burgerStage').hidden=!egg;$('mignonStage').hidden=egg;setExploded(false);document.querySelectorAll('.feature-option').forEach((button,j)=>button.setAttribute('aria-pressed',String(j===featuredIndex)))}
-function showFeature(index){let target=(index+featured.length)%featured.length;if(switching){pendingIndex=target;return}if(!initialized||motionReduced()){initialized=true;applyFeature(target);revealBurger();return}if(target===featuredIndex){revealBurger();return}cancelReveal();switching=true;const wipe=$('liquidWipe');wipe.style.setProperty('--wipe-color',target===1?'#ac1820':'#f9c72b');wipe.style.setProperty('--wipe-highlight',target===1?'#df6549':'#ffe278');wipe.classList.remove('sweeping');void wipe.offsetWidth;wipe.classList.add('sweeping');$('featuredHero').classList.add('world-changing');
-setTimeout(()=>applyFeature(target),390);
-setTimeout(()=>{wipe.classList.remove('sweeping');$('featuredHero').classList.remove('world-changing');switching=false;revealBurger();const next=pendingIndex;pendingIndex=null;if(next!==null&&next!==featuredIndex)showFeature(next)},870)}
+function applyFeature(index,keepRotation=false){cancelReveal();featuredIndex=index;const f=featured[featuredIndex],item=lookup(f.id),egg=f.id==='eggs';$('featuredHero').dataset.feature=f.id;document.body.dataset.feature=f.id;heroQty=1;$('heroWord').textContent=f.word;$('heroCategory').textContent=item.cat.toUpperCase()+' · KOBA CAFÉ';$('heroTitle').innerHTML=f.title;$('heroDescription').textContent=item.desc;$('heroProduct').textContent=item.name+(item.sample?' · preço de teste':'');$('heroPrice').textContent=fmt(item.price);updateHeroOrder();if(!keepRotation){$('burgerStage').classList.remove('exploded');$('mignonStage').classList.remove('exploded');$('burgerStage').hidden=!egg;$('mignonStage').hidden=egg}setExploded(false);document.querySelectorAll('.feature-option').forEach((button,j)=>button.setAttribute('aria-pressed',String(j===featuredIndex)))}
+function showFeature(index){
+ const target=(index+featured.length)%featured.length;
+ if(switching){pendingIndex=target;return}
+ if(!initialized||motionReduced()||!$('burgerTurntable').animate){initialized=true;applyFeature(target);revealBurger();return}
+ if(target===featuredIndex){revealBurger();return}
+ cancelReveal();switching=true;
+ const hero=$('featuredHero'),turntable=$('burgerTurntable'),outgoing=activeStage(),incoming=target===1?$('mignonStage'):$('burgerStage');
+ const direction=target>featuredIndex?1:-1;
+ incoming.classList.remove('exploded');incoming.classList.add('turn-back');incoming.hidden=false;incoming.setAttribute('aria-hidden','true');
+ turntable.classList.add('rotating');hero.classList.add('turning');
+ const duration=1160;
+ // Two photos share one 3D turntable, facing in opposite directions.
+ // A continuous 180-degree Y-axis rotation reveals the back face at the halfway point.
+ const spin=turntable.animate([{transform:'rotateY(0deg) translateZ(0px)'},{transform:'rotateY('+direction*90+'deg) translateZ(-15px)',offset:.5},{transform:'rotateY('+direction*180+'deg) translateZ(0px)'}],{duration,easing:'cubic-bezier(.54,.06,.46,.94)',fill:'forwards'});
+ let changed=false;
+ const changeCopy=()=>{if(changed)return;changed=true;applyFeature(target,true);outgoing.setAttribute('aria-hidden','true');incoming.removeAttribute('aria-hidden');hero.classList.remove('copy-turning')};
+ const fadeTimer=setTimeout(()=>hero.classList.add('copy-turning'),duration/2-215);
+ const swapTimer=setTimeout(changeCopy,duration/2);
+ const finish=()=>{clearTimeout(fadeTimer);clearTimeout(swapTimer);changeCopy();outgoing.hidden=true;outgoing.classList.remove('exploded','turn-back');outgoing.removeAttribute('aria-hidden');incoming.classList.remove('turn-back');spin.cancel();turntable.classList.remove('rotating');hero.classList.remove('turning','copy-turning');switching=false;revealBurger();const next=pendingIndex;pendingIndex=null;if(next!==null&&next!==featuredIndex)showFeature(next)};
+ spin.finished.then(finish,finish);
+}
 $('featureOptions').innerHTML=featured.map((f,j)=>'<button class="feature-option" type="button" data-feature-index="'+j+'" aria-pressed="'+(j===0)+'" aria-label="Ver destaque '+lookup(f.id).name+'"><span class="mini-photo" aria-hidden="true"><span class="mini-cutout cutout '+lookup(f.id).photo+'-cutout"></span></span><span>'+f.label+'</span></button>').join('');
 $('featureOptions').querySelectorAll('button').forEach(b=>b.onclick=()=>showFeature(+b.dataset.featureIndex));
 $('featurePrev').onclick=()=>showFeature(featuredIndex-1);$('featureNext').onclick=()=>showFeature(featuredIndex+1);$('explodeBtn').onclick=()=>{if(switching)return;cancelReveal();setExploded(!exploded)};$('heroOrder').onclick=()=>openProduct(featured[featuredIndex].id,heroQty);$('heroMinus').onclick=()=>{heroQty=Math.max(1,heroQty-1);updateHeroOrder()};$('heroPlus').onclick=()=>{heroQty=Math.min(20,heroQty+1);updateHeroOrder()};
