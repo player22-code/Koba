@@ -3,6 +3,7 @@
    the familiar photographic views remain visible before and after it. */
 (() => {
   'use strict';
+  let quality=1;
   const TAU = Math.PI*2, clamp = (x,a=0,b=1)=>Math.max(a,Math.min(b,x)), mix=(a,b,t)=>a+(b-a)*t;
   const smooth=(a,b,x)=>{let t=clamp((x-a)/(b-a));return t*t*(3-2*t)};
   const norm=v=>{const n=Math.hypot(...v)||1;return v.map(x=>x/n)};
@@ -68,6 +69,7 @@
   // Every radius profile is revolved into closed, manifold-like volumetric geometry.
   // x/z dimensions, ring height, roughness and materials are independent per ingredient.
   function lathe(out,{rings,rx=2,rz=1.72,x=0,y=0,z=0,mat=0,topMat=mat,bottomMat=mat,rough=.025,seed=1,segments=64,phase=0}) {
+    segments=Math.max(10,Math.round(segments*quality));
     const points=[];
     for(let j=0;j<rings.length;j++){
       const [h,r]=rings[j];let ring=[];
@@ -99,7 +101,7 @@
   }
   const solidDisc=(out,rx,rz,h,mat,y=0,x=0,z=0,seed=1,rough=.025)=>lathe(out,{rings:[[-h/2,0],[-h/2,.84],[-h*.35,.99],[h*.34,1],[h/2,.86],[h/2,0]],rx,rz,mat,x,y,z,seed,rough});
   function foldedSheet(out,size,y,mat,seed,roundness=.30){
-    const rows=12,verts=[];
+    const rows=quality<1?6:12,verts=[];
     for(let j=0;j<=rows;j++){const line=[];for(let i=0;i<=rows;i++){
       const u=i/rows*2-1,v=j/rows*2-1, edge=Math.max(Math.abs(u),Math.abs(v));
       const rad=1-roundness*(Math.min(Math.abs(u),Math.abs(v))**2);
@@ -117,17 +119,18 @@
   }
   function lettuce(out,y,seed){
     solidDisc(out,1.82,1.56,.07,8,y,0,0,seed,.055);
-    for(let k=0;k<24;k++){
-      const a=k/24*TAU, rr=1.55+.09*rnd(seed+k),w=.31+.15*rnd(seed+2*k),l=.40+.15*rnd(seed+3*k);
+    const count=quality<1?15:24, nx=quality<1?5:8, ny=quality<1?3:5;
+    for(let k=0;k<count;k++){
+      const a=k/count*TAU, rr=1.55+.09*rnd(seed+k),w=.31+.15*rnd(seed+2*k),l=.40+.15*rnd(seed+3*k);
       let v=[];
-      for(let j=0;j<=5;j++){let ring=[];for(let i=0;i<=8;i++){
-        const u=i/8*2-1,t=j/5,side=u*w*Math.sin(Math.PI*t*.78+.35);
+      for(let j=0;j<=ny;j++){let ring=[];for(let i=0;i<=nx;i++){
+        const u=i/nx*2-1,t=j/ny,side=u*w*Math.sin(Math.PI*t*.78+.35);
         const r=rr+(t-.3)*l+.09*Math.cos(u*9+seed)*(t**2);
         const h=y+.04+.17*t*t*Math.sin(u*8.6+k)+.09*Math.sin(t*6.2+k);
         ring.push([r*Math.cos(a)-side*Math.sin(a),h,(r*Math.sin(a)+side*Math.cos(a))*.87]);
       }v.push(ring)}
-      for(let j=0;j<5;j++)for(let i=0;i<8;i++){
-        const p=v[j][i],q=v[j+1][i],r=v[j+1][i+1],s=v[j][i+1],uv0=[i/8,j/5],uv1=[i/8,(j+1)/5],uv2=[(i+1)/8,(j+1)/5],uv3=[(i+1)/8,j/5];
+      for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
+        const p=v[j][i],q=v[j+1][i],r=v[j+1][i+1],s=v[j][i+1],uv0=[i/nx,j/ny],uv1=[i/nx,(j+1)/ny],uv2=[(i+1)/nx,(j+1)/ny],uv3=[(i+1)/nx,j/ny];
         tri(out,p,q,r,8,uv0,uv1,uv2);tri(out,p,r,s,8,uv0,uv2,uv3);
         tri(out,p,r,q,8,uv0,uv2,uv1);tri(out,p,s,r,8,uv0,uv3,uv2);
       }
@@ -171,7 +174,7 @@
     return list;
   }
   function cssUrl(name){return getComputedStyle(document.documentElement).getPropertyValue(name).trim().replace(/^url\(["']?|["']?\)$/g,'')}
-  async function textureAtlas(gl){
+  async function buildAtlas(){
     const canvas=document.createElement('canvas');canvas.width=canvas.height=512;const ctx=canvas.getContext('2d');
     const img=new Image();img.src=cssUrl('--world-sheet');
     try{await img.decode()}catch(e){}
@@ -180,14 +183,17 @@
       ctx.fillStyle=fallbackColors[i];ctx.fillRect(cx,cy,128,128);
       if(img.naturalWidth){ctx.drawImage(img,x*2,y*2,w*2,h*2,cx,cy,128,128)}
     }
+    return canvas;
+  }
+  async function textureAtlas(gl){
+    const canvas=await buildAtlas();
     const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,canvas);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.generateMipmap(gl.TEXTURE_2D);
     return tex;
   }
   function makeShader(gl,type,src){const sh=gl.createShader(type);gl.shaderSource(sh,src);gl.compileShader(sh);if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh));return sh;}
   let renderer=null,preparing=null;
-  async function init(){
-    const canvas=document.getElementById('burgerVolume');if(!canvas)return null;
+  async function initWebGL(canvas){
     const gl=canvas.getContext('webgl',{alpha:true,antialias:true,depth:true,premultipliedAlpha:true,preserveDrawingBuffer:false,powerPreference:'low-power'});
     if(!gl)return null;
     const program=gl.createProgram();gl.attachShader(program,makeShader(gl,gl.VERTEX_SHADER,vert));gl.attachShader(program,makeShader(gl,gl.FRAGMENT_SHADER,frag));gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));gl.useProgram(program);
@@ -198,6 +204,7 @@
     for(const p of products)for(const o of p){o.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,o.buffer);gl.bufferData(gl.ARRAY_BUFFER,o.vertices,gl.STATIC_DRAW);o.count=o.vertices.length/8;delete o.vertices}
     gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.clearColor(0,0,0,0);gl.disable(gl.CULL_FACE);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(uniform.atlas,0);
     canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();renderer=null;preparing=null});
+    canvas.dataset.renderer='webgl';
     return {canvas,gl,draw(index,yaw,openness,tilt){
       const bounds=canvas.getBoundingClientRect();const dpr=Math.min(window.devicePixelRatio||1,2);
       const w=Math.max(2,Math.round(bounds.width*dpr)),h=Math.max(2,Math.round(bounds.height*dpr));
@@ -213,15 +220,71 @@
       }
     }};
   }
+
+  // Compatibility renderer: project and depth-sort the same real 3D meshes.
+  // Even devices with no WebGL show the side and thickness instead of a flat photo.
+  async function initCPU(canvas){
+    const ctx=canvas.getContext('2d',{alpha:true});if(!ctx)return null;
+    const atlas=await buildAtlas(), px=atlas.getContext('2d').getImageData(0,0,512,512).data;
+    quality=.60;const products=[makeProduct(false),makeProduct(true)];quality=1;
+    for(const p of products)for(const layer of p){
+      const v=layer.vertices;const tris=[];
+      for(let i=0;i<v.length;i+=24){
+        let u=(v[i+6]+v[i+14]+v[i+22])/3, w=(v[i+7]+v[i+15]+v[i+23])/3;
+        const k=(Math.min(511,Math.floor(w*512))*512+Math.min(511,Math.floor(u*512)))*4;
+        const n=norm([v[i+3]+v[i+11]+v[i+19],v[i+4]+v[i+12]+v[i+20],v[i+5]+v[i+13]+v[i+21]]);
+        tris.push({p:[v[i],v[i+1],v[i+2],v[i+8],v[i+9],v[i+10],v[i+16],v[i+17],v[i+18]],n,col:[px[k],px[k+1],px[k+2]]});
+      }layer.tris=tris;delete layer.vertices;
+    }
+    canvas.dataset.renderer='cpu-volume';
+    return {canvas,draw(index,yaw,openness,tilt){
+      const b=canvas.getBoundingClientRect(), scale=Math.min(window.devicePixelRatio||1,1.25);
+      const W=Math.max(2,Math.round(b.width*scale)), H=Math.max(2,Math.round(b.height*scale));
+      if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
+      ctx.clearRect(0,0,W,H);
+      const c=Math.cos(yaw),s=Math.sin(yaw),ct=Math.cos(tilt),st=Math.sin(tilt),out=[];
+      const focal=H*.5*4.89;
+      const project=(x,y,z,off)=>{
+        const xx=c*x+s*z,zz=-s*x+c*z, yy=y+off;
+        const vertical=ct*yy-st*zz, depth=st*yy+ct*zz, d=15.5-depth;
+        return [W*.5+xx*focal/d,H*.5-vertical*focal/d,depth];
+      };
+      for(const layer of products[index]){
+        const off=mix(layer.closed,layer.open,openness);
+        for(const t of layer.tris){
+          const p=t.p,a=project(p[0],p[1],p[2],off),b=project(p[3],p[4],p[5],off),d=project(p[6],p[7],p[8],off);
+          const area=(b[0]-a[0])*(d[1]-a[1])-(b[1]-a[1])*(d[0]-a[0]);
+          if(area>=0||area>-.025)continue;
+          let nx=c*t.n[0]+s*t.n[2],nz=-s*t.n[0]+c*t.n[2],ny=ct*t.n[1]-st*nz;nz=st*t.n[1]+ct*nz;
+          const key=Math.max(0,-.39*nx+.67*ny+.63*nz),fill=Math.max(0,.35*nx+.16*ny+.92*nz),rim=Math.max(0,.52*nx+.35*ny-.78*nz);
+          const l=.66+.32*key+.12*fill+.06*rim;
+          const rgb=t.col.map(v=>Math.min(255,Math.round(v*l)));
+          out.push({a,b,d,z:(a[2]+b[2]+d[2])/3,col:'rgb('+rgb.join(',')+')'});
+        }
+      }
+      out.sort((a,b)=>a.z-b.z);ctx.lineWidth=.30;ctx.lineJoin='round';
+      for(const t of out){ctx.beginPath();ctx.moveTo(t.a[0],t.a[1]);ctx.lineTo(t.b[0],t.b[1]);ctx.lineTo(t.d[0],t.d[1]);ctx.closePath();ctx.fillStyle=t.col;ctx.strokeStyle=t.col;ctx.fill();ctx.stroke();}
+    }};
+  }
+  async function init(){
+    const canvas=document.getElementById('burgerVolume');if(!canvas)return null;
+    let glRenderer=null;
+    try{glRenderer=await initWebGL(canvas)}catch(e){console.warn('Acelerador 3D indisponível, usando renderizador de compatibilidade:',e)}
+    if(glRenderer)return glRenderer;
+    // A canvas already assigned a WebGL context cannot also accept a 2D context.
+    const alternate=canvas.cloneNode(false);canvas.replaceWith(alternate);
+    return await initCPU(alternate);
+  }
   function prepare(){if(!preparing)preparing=init().then(r=>(renderer=r)).catch(e=>{console.warn('Kobacafé 3D:',e);return null});return preparing;}
+
   function turn({from,to,wasExploded,onMidpoint,onFinish}){
-    const duration=1540,turntable=document.getElementById('burgerTurntable'),canvas=document.getElementById('burgerVolume');
+    const duration=1540,turntable=document.getElementById('burgerTurntable');let canvas=document.getElementById('burgerVolume');
     let finishCalled=false,swapped=false,started=0;
     function swap(){if(!swapped){swapped=true;onMidpoint()}}
     function finish(){if(finishCalled)return;finishCalled=true;swap();turntable.style.opacity='';canvas.style.opacity='0';canvas.style.filter='';canvas.hidden=true;onFinish()}
     prepare().then(r=>{
       if(!r||finishCalled){if(finishCalled)return;turntable.animate?.([{opacity:1},{opacity:0}],{duration:210,fill:'forwards'}).finished.then(()=>{swap();turntable.getAnimations().forEach(a=>a.cancel());turntable.animate?.([{opacity:0},{opacity:1}],{duration:210}).finished.then(finish,finish)},finish);return;}
-      canvas.hidden=false;canvas.style.opacity='0';const direction=to>from?1:-1;
+      canvas=r.canvas;canvas.hidden=false;canvas.style.opacity='0';const direction=to>from?1:-1;
       function frame(now){
         if(!started)started=now;
         const t=clamp((now-started)/duration);
@@ -234,7 +297,7 @@
         canvas.style.opacity=String(opacity);turntable.style.opacity=String(t<.5?1-fadeIn:1-fadeOut);
         canvas.style.filter='blur('+(Math.sin(Math.PI*t)**2*1.65).toFixed(2)+'px)';
         // Real mesh depth stays visible even at the side-on halfway position.
-        r.draw(current,rotation,t<.5?open:0,.095+.035*Math.sin(Math.PI*t));
+        try{r.draw(current,rotation,t<.5?open:0,.095+.035*Math.sin(Math.PI*t))}catch(e){console.warn('Falha ao desenhar o modelo:',e);finish();return;}
         if(t<1&&!finishCalled)requestAnimationFrame(frame);else finish();
       }
       requestAnimationFrame(frame);
