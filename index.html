@@ -407,13 +407,13 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 @media(min-width:900px) and (hover:hover) and (pointer:fine){html:not(.phone) .catalog-art{height:360px}html:not(.phone) .hero-order-btn>span{font-size:13px}}
 </style>
 <link rel="stylesheet" href="koba-motion-v9.css">
+<script defer src="koba-volume-v11.js"></script>
 <style>
-/* 3D half-turn: the back carries the next photographic burger. No fullscreen overlay. */
-.hero-art{perspective:1050px;perspective-origin:50% 45%}
-.burger-turntable{position:absolute;inset:0;z-index:2;pointer-events:none;transform-style:preserve-3d;transform-origin:50% 45%;-webkit-transform-style:preserve-3d}
-.burger-turntable.rotating{will-change:transform}
-.burger-turntable .burger-stage{backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.burger-turntable .burger-stage.turn-back{transform:translate(-50%,-50%) scale(var(--stage-scale)) rotateY(180deg)}
+/* Live 3D mesh volume and restrained motion blur during product changes. */
+.burger-turntable{position:absolute;inset:0;z-index:2;pointer-events:none}
+.burger-volume{display:block;position:absolute;left:50%;top:45%;width:444px;height:630px;transform:translate(-50%,-50%) scale(var(--stage-scale));pointer-events:none;opacity:0;z-index:3;will-change:opacity,filter}
+.burger-volume[hidden]{display:none!important}
+.hero.turning .burger-volume{will-change:opacity,filter}
 .hero-content,.hero-order{transition:opacity .23s ease-out,transform .28s cubic-bezier(.2,.7,.3,1)}
 .hero.copy-turning .hero-content,.hero.copy-turning .hero-order{opacity:0;transform:translateY(5px)}
 .hero-word{transition:opacity .24s ease-out}
@@ -463,6 +463,7 @@ html.phone .section-title{font-size:56px;line-height:.9}html.phone .hero h1{font
 <div class="burger-stage" id="burgerStage" aria-label="Egg’s montado e em vista explodida"><div class="assembled-burger" aria-hidden="true"></div><div class="layer-stack" aria-hidden="true"><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div></div></div>
 <div class="burger-stage mignon-stage" id="mignonStage" hidden aria-label="Mignon Bovino montado e em vista explodida"><div class="assembled-burger" aria-hidden="true"></div><div class="layer-stack" aria-hidden="true"><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div><div class="burger-layer"></div></div></div>
 </div>
+<canvas id="burgerVolume" class="burger-volume" hidden aria-hidden="true"></canvas>
 <button class="art-toggle" id="explodeBtn" aria-pressed="false"><span aria-hidden="true">↕</span> Explodir lanche</button>
 </div>
 <div class="hero-order"><div class="order-caption">Monte seu pedido</div><div class="hero-quantity"><button id="heroMinus" aria-label="Diminuir quantidade">−</button><span id="heroQty" aria-live="polite">1</span><button id="heroPlus" aria-label="Aumentar quantidade">+</button></div>
@@ -522,23 +523,16 @@ function applyFeature(index,keepRotation=false){cancelReveal();featuredIndex=ind
 function showFeature(index){
  const target=(index+featured.length)%featured.length;
  if(switching){pendingIndex=target;return}
- if(!initialized||motionReduced()||!$('burgerTurntable').animate){initialized=true;applyFeature(target);revealBurger();return}
+ if(!initialized||motionReduced()||!window.KobaVolume){initialized=true;applyFeature(target);revealBurger();return}
  if(target===featuredIndex){revealBurger();return}
  cancelReveal();switching=true;
- const hero=$('featuredHero'),turntable=$('burgerTurntable'),outgoing=activeStage(),incoming=target===1?$('mignonStage'):$('burgerStage');
- const direction=target>featuredIndex?1:-1;
- incoming.classList.remove('exploded');incoming.classList.add('turn-back');incoming.hidden=false;incoming.setAttribute('aria-hidden','true');
- turntable.classList.add('rotating');hero.classList.add('turning');
- const duration=1160;
- // Two photos share one 3D turntable, facing in opposite directions.
- // A continuous 180-degree Y-axis rotation reveals the back face at the halfway point.
- const spin=turntable.animate([{transform:'rotateY(0deg) translateZ(0px)'},{transform:'rotateY('+direction*90+'deg) translateZ(-15px)',offset:.5},{transform:'rotateY('+direction*180+'deg) translateZ(0px)'}],{duration,easing:'cubic-bezier(.54,.06,.46,.94)',fill:'forwards'});
- let changed=false;
- const changeCopy=()=>{if(changed)return;changed=true;applyFeature(target,true);outgoing.setAttribute('aria-hidden','true');incoming.removeAttribute('aria-hidden');hero.classList.remove('copy-turning')};
- const fadeTimer=setTimeout(()=>hero.classList.add('copy-turning'),duration/2-215);
- const swapTimer=setTimeout(changeCopy,duration/2);
- const finish=()=>{clearTimeout(fadeTimer);clearTimeout(swapTimer);changeCopy();outgoing.hidden=true;outgoing.classList.remove('exploded','turn-back');outgoing.removeAttribute('aria-hidden');incoming.classList.remove('turn-back');spin.cancel();turntable.classList.remove('rotating');hero.classList.remove('turning','copy-turning');switching=false;revealBurger();const next=pendingIndex;pendingIndex=null;if(next!==null&&next!==featuredIndex)showFeature(next)};
- spin.finished.then(finish,finish);
+ const hero=$('featuredHero'),from=featuredIndex,wasExploded=exploded;
+ hero.classList.add('turning');
+ const fadeTimer=setTimeout(()=>hero.classList.add('copy-turning'),460);
+ KobaVolume.turn({from,to:target,wasExploded,
+ onMidpoint:()=>{applyFeature(target);hero.classList.remove('copy-turning')},
+ onFinish:()=>{clearTimeout(fadeTimer);hero.classList.remove('turning','copy-turning');switching=false;revealBurger();const next=pendingIndex;pendingIndex=null;if(next!==null&&next!==featuredIndex)showFeature(next)}
+ });
 }
 $('featureOptions').innerHTML=featured.map((f,j)=>'<button class="feature-option" type="button" data-feature-index="'+j+'" aria-pressed="'+(j===0)+'" aria-label="Ver destaque '+lookup(f.id).name+'"><span class="mini-photo" aria-hidden="true"><span class="mini-cutout cutout '+lookup(f.id).photo+'-cutout"></span></span><span>'+f.label+'</span></button>').join('');
 $('featureOptions').querySelectorAll('button').forEach(b=>b.onclick=()=>showFeature(+b.dataset.featureIndex));
